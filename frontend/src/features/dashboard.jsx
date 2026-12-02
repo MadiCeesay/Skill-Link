@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { PushCard } from '../components/PushCard';
 import { useAuth } from '../api/auth';
 import {
   PageTitle,
@@ -21,6 +22,7 @@ export function Account() {
         title="My account"
         description="Your name, contact details and sign-in settings."
       />
+      <PushCard />
       <div className="two-grid">
         <Panel title="Personal information">
           <div className="row">

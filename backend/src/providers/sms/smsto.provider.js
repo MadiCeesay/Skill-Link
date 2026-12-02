@@ -44,6 +44,7 @@ export class DisabledSmsProvider {
 // Which notifications also go out by SMS, and their text. Kept generic on purpose:
 // no names, amounts, addresses or phone numbers.
 const SMS_TEXT = {
+  NEW_MATCHING_JOB: 'A new job matching your service was posted in your area.',
   NEW_QUOTE: 'You received a new offer for your request.',
   PROFESSIONAL_QUOTE_RECEIVED: 'A professional sent you a price for your job.',
   QUOTE_REQUESTED: 'A customer asked you for a price for a job.',

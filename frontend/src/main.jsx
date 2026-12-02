@@ -8,6 +8,8 @@ import { PublicLayout, WorkspaceLayout } from './layouts/Layouts';
 import { Boundary, Skeleton, Toasts, Empty, Button } from './components/ui';
 import { homeFor } from './utils/policy';
 import './styles/app.css';
+import { registerServiceWorker } from './api/push';
+registerServiceWorker();
 const page = (loader, name) =>
   lazy(() => loader().then((m) => ({ default: m[name] })));
 const Home = page(() => import('./features/public'), 'Home'),

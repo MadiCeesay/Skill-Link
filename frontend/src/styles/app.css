@@ -4761,3 +4761,32 @@ td .actions {
 .profile-progress progress::-webkit-progress-bar { background: var(--soft); border-radius: 99px; }
 .profile-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
 .profile-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+/* "Turn on notifications" card */
+.push-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  background: linear-gradient(180deg, #fff7ee, #fff);
+  border: 1px solid #f2b77a;
+  border-radius: 16px;
+}
+.push-card-icon {
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--primary);
+}
+.push-card-body { flex: 1; min-width: 0; }
+.push-card-body strong { display: block; font-size: 13.5px; }
+.push-card-body p { margin: 3px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.push-card-body p svg { vertical-align: -2px; }
+.push-card > .button { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .push-card { flex-wrap: wrap; }
+  .push-card > .button { width: 100%; }
+}

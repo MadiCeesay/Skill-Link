@@ -13,6 +13,8 @@ import { paymentService } from './modules/payments/payment.service.js';
 import { MockPaymentProvider } from './providers/payments/mock.provider.js';
 import { ModemPayProvider } from './providers/payments/modempay.provider.js';
 import { SmsToProvider, DisabledSmsProvider } from './providers/sms/smsto.provider.js';
+import { pushService } from './modules/push/push.service.js';
+import { pushRoutes } from './modules/push/push.routes.js';
 import { conversationService } from './modules/conversations/conversation.service.js';
 import { conversationRoutes } from './modules/conversations/conversation.routes.js';
 import { availabilityRoutes } from './modules/availability/availability.routes.js';
@@ -126,11 +128,16 @@ export function createApp(config, options = {}) {
   const smsProvider = options.smsProvider ?? (config.SMS_PROVIDER === 'smsto'
     ? new SmsToProvider({ apiKey: config.SMSTO_API_KEY, senderId: config.SMSTO_SENDER_ID })
     : new DisabledSmsProvider());
+  const push = options.pushService ?? pushService({
+    publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT,
+  });
   const notifications = notificationService(
     options.emailProvider ?? new DisabledEmailProvider(),
     smsProvider,
     config.FRONTEND_ORIGIN,
+    push,
   );
+  app.use('/api', pushRoutes(protect, push));
   const effects = (service, names) => notifying(service, names, notifications);
   app.use('/api', notificationRoutes(protect, notifications));
   app.use('/api', operationsRoutes(protect, operationsService(), options));
@@ -217,7 +224,7 @@ export function createApp(config, options = {}) {
     '/api',
     jobRoutes(
       protect,
-      effects(jobService(media, matching), ['cancel']),
+      effects(jobService(media, matching), ['create', 'cancel']),
       quotes,
       options,
     ),

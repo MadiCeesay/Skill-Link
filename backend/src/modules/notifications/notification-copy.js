@@ -23,7 +23,7 @@ const titles = {
   PAYMENT_REFUNDED: 'Your simulated payment was refunded', PAYMENT_FAILED: 'Your simulated payment failed',
   PAYMENT_PENDING: 'Your simulated payment is pending', PAYMENT_DISPUTED: 'Your simulated payment is under review',
   DISPUTE_OPEN: 'A problem was reported', DISPUTE_RESOLVED: 'Your dispute was resolved', NEW_REVIEW: 'You received a review',
-  NEW_MESSAGE: 'You have a new message', VERIFICATION_APPROVED: 'Your identity verification was approved',
+  NEW_MESSAGE: 'You have a new message', NEW_MATCHING_JOB: 'New job in your area', VERIFICATION_APPROVED: 'Your identity verification was approved',
   VERIFICATION_REJECTED: 'Your identity verification needs attention',
 };
 export function notificationCopy(type, context = {}) {
@@ -89,6 +89,8 @@ export async function notificationPresentation(rows, recipientId) {
   ]);
   const name = id => { const p = byId(people, id); return p ? [p.firstName, p.lastName].filter(Boolean).join(' ') : null; };
   return rows.map((n, i) => {
+    // Job alerts keep the text written when the job was posted (service, area, title).
+    if (n.type === 'NEW_MATCHING_JOB') return { title: n.title, message: n.message };
     const c = contexts[i];
     if (!owns(c)) return notificationCopy(n.type);
     return notificationCopy(n.type, {

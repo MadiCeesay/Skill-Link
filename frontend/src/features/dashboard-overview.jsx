@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PushCard } from '../components/PushCard';
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -256,6 +257,7 @@ export function RoleDashboard() {
           <ArrowUpRight size={16} />
         </Button>
       </PageTitle>
+      <PushCard compact />
       <div className="stats-grid overview-kpis">
         <Stat
           icon={worker ? CheckCircle2 : CalendarDays}

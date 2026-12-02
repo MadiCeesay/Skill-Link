@@ -18,6 +18,10 @@ export function loadConfig(input = process.env) {
     CLOUDINARY_CLOUD_NAME: optionalCredential,
     CLOUDINARY_API_KEY: optionalCredential,
     CLOUDINARY_API_SECRET: optionalCredential,
+    // Push notifications (installable app). Generate with: node scripts/generate-vapid-keys.mjs
+    VAPID_PUBLIC_KEY: optionalCredential,
+    VAPID_PRIVATE_KEY: optionalCredential,
+    VAPID_SUBJECT: z.preprocess(v => v === '' ? undefined : v, z.string().max(200).optional()),
     // SMS alerts for important events (offers, bookings, completion). 'disabled' sends none.
     SMS_PROVIDER: z.enum(['disabled', 'smsto']).default('disabled'),
     SMSTO_API_KEY: optionalCredential,

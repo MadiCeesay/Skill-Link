@@ -11,6 +11,29 @@ import { ApiError } from '../../utils/ApiError.js';
 import { pageMetadata } from '../discovery/discovery.service.js';
 import { notificationCopy, notificationPresentation } from './notification-copy.js';
 import { DisabledSmsProvider, smsText } from '../../providers/sms/smsto.provider.js';
+import { WorkerProfile } from '../workers/worker.model.js';
+import { Service } from '../catalog/service.model.js';
+import { eligibleWorkerStages } from '../discovery/discovery.service.js';
+import { matchingService } from '../matching/matching.service.js';
+
+// Where a notification opens in the app (same rules as the notifications page).
+export function notificationPath(n, role) {
+  const base = role === 'WORKER' ? '/work' : role === 'ADMIN' ? '/admin' : '/app';
+  const id = String(n.relatedResourceId);
+  switch (n.relatedResourceType) {
+    case 'Booking': return base + '/bookings/' + id;
+    case 'Payment': return base + '/payments/' + id;
+    case 'DirectProposal': return base + '/proposals';
+    case 'Quote': return role === 'WORKER' ? '/work/quotes/' + id : '/app/jobs';
+    case 'JobRequest': return role === 'WORKER' ? '/work/opportunities/' + id : '/app/jobs/' + id;
+    case 'Message': return base + '/messages';
+    case 'Verification': return '/work/profile/verification';
+    case 'Dispute': return role === 'ADMIN' ? '/admin/disputes/' + id : base + '/disputes/' + id;
+    case 'Review': return '/work/profile/reviews';
+    default: return base + '/notifications';
+  }
+}
+const MAX_JOB_ALERTS = 100;
 export const notificationDTO = (n) => ({
   id: String(n._id),
   type: n.type,
@@ -21,9 +44,9 @@ export const notificationDTO = (n) => ({
   readAt: n.readAt,
   createdAt: n.createdAt,
 });
-export function notificationService(email, sms = new DisabledSmsProvider(), appUrl = '') {
+export function notificationService(email, sms = new DisabledSmsProvider(), appUrl = '', push = { available: false }) {
   return {
-    async emit(recipient, type, resourceType, id, key) {
+    async emit(recipient, type, resourceType, id, key, copy = null) {
       const result = await Notification.findOneAndUpdate(
         { recipient, eventKey: key },
         {
@@ -31,7 +54,7 @@ export function notificationService(email, sms = new DisabledSmsProvider(), appU
             recipient,
             eventKey: key,
             type,
-            ...notificationCopy(type),
+            ...(copy || notificationCopy(type)),
             relatedResourceType: resourceType,
             relatedResourceId: id,
           },
@@ -40,12 +63,25 @@ export function notificationService(email, sms = new DisabledSmsProvider(), appU
       );
       const n = result.value;
       const isNew = !result.lastErrorObject?.updatedExisting;
-      // SMS alerts: only for a few important events, only the first time, never blocking.
+      // Phone alerts (SMS for a few important events, push for all), only the first time,
+      // in the background: a delivery failure never affects the action itself.
       const text = sms.available && isNew ? smsText(type, appUrl) : null;
-      if (text) {
-        User.findById(recipient).select('phoneNumber').lean()
-          .then((user) => user?.phoneNumber && sms.send({ to: user.phoneNumber, message: text }))
-          .catch((error) => console.warn('[sms] ' + type + ' alert not sent: ' + error.message));
+      if (isNew && (text || push.available)) {
+        User.findById(recipient).select('phoneNumber role').lean()
+          .then(async (user) => {
+            if (!user) return;
+            if (text && user.phoneNumber)
+              await sms.send({ to: user.phoneNumber, message: text })
+                .catch((error) => console.warn('[sms] ' + type + ' alert not sent: ' + error.message));
+            if (push.available) {
+              const [shown] = copy ? [copy] : await notificationPresentation([n], recipient);
+              await push.sendTo(recipient, {
+                title: shown?.title || n.title, body: shown?.message || n.message,
+                url: notificationPath(n, user.role), tag: key.slice(0, 64),
+              });
+            }
+          })
+          .catch((error) => console.warn('[alerts] ' + type + ' alert not sent: ' + error.message));
       }
       // Optional email is supplementary; provider failures never change marketplace success.
       if (
@@ -88,6 +124,26 @@ export function notificationService(email, sms = new DisabledSmsProvider(), appU
             for (const other of others)
               await send(other.worker, 'QUOTE_REJECTED', 'Quote', other._id);
           }
+        }
+      }
+      // A new open request: tell every eligible worker whose service and area match it.
+      if (data.jobRequest?.status === 'OPEN' && data.jobRequest.quoteCount === 0) {
+        const job = await JobRequest.findById(data.jobRequest.id).lean();
+        if (job && job.status === 'OPEN') {
+          const matching = matchingService();
+          const [profiles, service] = await Promise.all([
+            WorkerProfile.aggregate([
+              { $match: { services: job.service } }, ...eligibleWorkerStages(), { $match: { trustRank: 1 } }, { $limit: 500 },
+            ]),
+            Service.findById(job.service).select('name').lean(),
+          ]);
+          const matched = profiles.filter((p) => matching.reasons(p, job)).slice(0, MAX_JOB_ALERTS);
+          const what = service?.name ? service.name.toLowerCase() + ' job' : 'job';
+          for (const p of matched)
+            await this.emit(p.user, 'NEW_MATCHING_JOB', 'JobRequest', job._id, 'JobRequest:' + job._id + ':NEW_MATCHING_JOB', {
+              title: 'New job in your area',
+              message: ('A customer posted a ' + what + ' in ' + job.serviceArea.name + ': ' + job.title).slice(0, 300),
+            });
         }
       }
       if (data.jobRequest?.status === 'CANCELLED') {

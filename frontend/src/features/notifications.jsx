@@ -18,6 +18,8 @@ function target(n, user) {
   const b = homeFor(user.role);
   return n.relatedResourceType === 'Booking'
     ? b + '/bookings/' + n.relatedResourceId
+    : n.relatedResourceType === 'JobRequest'
+      ? (user.role === 'WORKER' ? '/work/opportunities/' : '/app/jobs/') + n.relatedResourceId
     : n.relatedResourceType === 'Payment'
       ? b + '/payments/' + n.relatedResourceId
     : n.relatedResourceType === 'DirectProposal'
