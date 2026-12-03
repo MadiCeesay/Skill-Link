@@ -10,7 +10,7 @@ import { Dispute } from '../disputes/dispute.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { pageMetadata } from '../discovery/discovery.service.js';
 import { notificationCopy, notificationPresentation } from './notification-copy.js';
-import { DisabledSmsProvider, smsText } from '../../providers/sms/smsto.provider.js';
+import { DisabledSmsProvider, smsText, smsFromNotification } from '../../providers/sms/smsto.provider.js';
 import { WorkerProfile } from '../workers/worker.model.js';
 import { Service } from '../catalog/service.model.js';
 import { eligibleWorkerStages } from '../discovery/discovery.service.js';
@@ -34,6 +34,17 @@ export function notificationPath(n, role) {
   }
 }
 const MAX_JOB_ALERTS = 100;
+// For offer-related texts, the price helps people decide without opening the app.
+async function offerPrice(type, n) {
+  const gmd = (b) => (b ? 'Price: GMD ' + (b / 100).toLocaleString('en-GB', { minimumFractionDigits: b % 100 ? 2 : 0 }) + '.' : '');
+  if (n.relatedResourceType === 'Quote' && ['NEW_QUOTE', 'QUOTE_ACCEPTED'].includes(type))
+    return gmd((await Quote.findById(n.relatedResourceId).select('proposedAmountBututs').lean())?.proposedAmountBututs);
+  if (n.relatedResourceType === 'DirectProposal' && ['PROPOSAL_PENDING', 'PROFESSIONAL_QUOTE_RECEIVED', 'PROFESSIONAL_QUOTE_REVISED'].includes(type)) {
+    const p = await DirectProposal.findById(n.relatedResourceId).select('quotes listedPrice').lean();
+    return gmd(p?.quotes?.at(-1)?.amountBututs ?? p?.listedPrice?.amountBututs);
+  }
+  return '';
+}
 export const notificationDTO = (n) => ({
   id: String(n._id),
   type: n.type,
@@ -70,11 +81,15 @@ export function notificationService(email, sms = new DisabledSmsProvider(), appU
         User.findById(recipient).select('phoneNumber role').lean()
           .then(async (user) => {
             if (!user) return;
-            if (text && user.phoneNumber)
-              await sms.send({ to: user.phoneNumber, message: text })
+            const [shown] = copy ? [copy] : await notificationPresentation([n], recipient);
+            if (text && user.phoneNumber) {
+              // Personal text ("Musa Banja sent you a quote for the Carpentry request") plus the price.
+              const price = await offerPrice(type, n);
+              const message = smsFromNotification(type, shown?.message, appUrl, price) || text;
+              await sms.send({ to: user.phoneNumber, message })
                 .catch((error) => console.warn('[sms] ' + type + ' alert not sent: ' + error.message));
+            }
             if (push.available) {
-              const [shown] = copy ? [copy] : await notificationPresentation([n], recipient);
               await push.sendTo(recipient, {
                 title: shown?.title || n.title, body: shown?.message || n.message,
                 url: notificationPath(n, user.role), tag: key.slice(0, 64),

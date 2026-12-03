@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { SmsToProvider, DisabledSmsProvider, smsText } from '../../src/providers/sms/smsto.provider.js';
+import { SmsToProvider, DisabledSmsProvider, smsText, smsFromNotification } from '../../src/providers/sms/smsto.provider.js';
 
 describe('SMS.to provider', () => {
   it('sends one message with the API key, number and sender ID', async () => {
@@ -25,5 +25,14 @@ describe('SMS.to provider', () => {
     expect(smsText('NEW_MESSAGE')).toBeNull();
     for (const type of ['NEW_QUOTE', 'QUOTE_ACCEPTED', 'BOOKING_CONFIRMED', 'BOOKING_WORKER_MARKED_COMPLETED', 'PAYMENT_RELEASED'])
       expect(smsText(type, 'https://skilllink-gm.vercel.app').length).toBeLessThanOrEqual(160);
+  });
+  it('turns the in-app text into one personal SMS with the price, never longer than 160 characters', () => {
+    expect(smsFromNotification('NEW_QUOTE', 'Musa Banja sent you a quote for the Carpentry request #8ECB47.', 'https://skilllink-gm.vercel.app', 'Price: GMD 250.'))
+      .toBe('SkillLink: Musa Banja sent you a quote for the Carpentry request #8ECB47. Price: GMD 250. Open skilllink-gm.vercel.app');
+    const long = smsFromNotification('NEW_MATCHING_JOB', 'A customer posted a carpentry job in Brikama: ' + 'very long title '.repeat(20), 'https://skilllink-gm.vercel.app');
+    expect(long.length).toBeLessThanOrEqual(160);
+    expect(long).toMatch(/\.\.\. Open skilllink-gm\.vercel\.app$/);
+    expect(long).toMatch(/^[\x20-\x7E]+$/); // plain characters keep it a single, cheap SMS
+    expect(smsFromNotification('NEW_MESSAGE', 'hi', 'x')).toBeNull();
   });
 });

@@ -25,7 +25,10 @@ describe('SMS alerts', () => {
     await service.emit(customer._id, 'NEW_QUOTE', 'Quote', id, 'Quote:' + id + ':NEW_QUOTE');
     await settle();
     expect(sms.send).toHaveBeenCalledTimes(1);
-    expect(sms.send).toHaveBeenCalledWith({ to: '+2207012345', message: 'SkillLink: You received a new offer for your request. Open skilllink-gm.vercel.app' });
+    const [{ to, message }] = sms.send.mock.calls[0];
+    expect(to).toBe('+2207012345');
+    expect(message).toMatch(/^SkillLink: You received a quote\..* Open skilllink-gm\.vercel\.app$/);
+    expect(message.length).toBeLessThanOrEqual(160);
   });
   it('does not text for minor events such as chat messages', async () => {
     const sms = { available: true, send: vi.fn() };

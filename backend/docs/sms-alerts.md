@@ -17,7 +17,8 @@ SMSTO_SENDER_ID=SkillLink
 
 | Event | Who | Text (plus a link to SkillLink) |
 |---|---|---|
-| New offer on a request | customer | You received a new offer for your request. |
+| New offer on a request | customer | Who sent it, for which job, and the price |
+| New job in your area | worker | The service, area and job title |
 | Direct price / booking request | worker | A customer asked you for a price / wants to book you. |
 | Offer accepted | worker | Good news: your offer was accepted. |
 | Booking ready to pay / confirmed / cancelled | both | Your booking is ready / confirmed / cancelled. |
@@ -29,7 +30,9 @@ Chat messages and minor updates are not texted.
 
 ## Rules
 
-- Texts contain no names, amounts, addresses or phone numbers, only what happened and a link.
+- Texts use the same wording as the in-app notification (for example "Musa Banja sent you a quote for the
+  Carpentry request #8ECB47. Price: GMD 250.") and a link. They never contain phone numbers,
+  emails or addresses, and are cut to one SMS (160 plain characters).
 - Each event is texted once, even if the notification is raised again.
 - Sending happens in the background: an SMS failure never blocks or undoes the action,
   and the in-app notification is always kept. Failures are logged as `[sms] … not sent`.

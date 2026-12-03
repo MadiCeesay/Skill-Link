@@ -58,6 +58,15 @@ const SMS_TEXT = {
   VERIFICATION_APPROVED: 'Your identity verification was approved.',
 };
 
+// Personal SMS from the in-app notification text, kept within one SMS (160 characters).
+export function smsFromNotification(type, message, appUrl, extra = '') {
+  if (!SMS_TEXT[type]) return null;
+  const link = appUrl ? ' Open ' + appUrl.replace(/^https?:\/\//, '') : '';
+  const body = (message || SMS_TEXT[type]).replace(/\s+/g, ' ').trim() + (extra ? ' ' + extra : '');
+  const room = 160 - 'SkillLink: '.length - link.length;
+  return 'SkillLink: ' + (body.length > room ? body.slice(0, room - 3).trimEnd() + '...' : body) + link;
+}
+
 export function smsText(type, appUrl) {
   const text = SMS_TEXT[type];
   if (!text) return null;
