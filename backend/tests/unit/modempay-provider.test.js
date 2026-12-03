@@ -54,3 +54,18 @@ describe('Modem Pay provider', () => {
     expect(provider().verifySignature(pretty, sign(JSON.stringify(JSON.parse(pretty))))).toBe(true);
   });
 });
+
+import { readIntent, describeShape } from '../../src/providers/payments/modempay.provider.js';
+
+describe('readIntent', () => {
+  it('finds the link however Modem Pay nests or names it', () => {
+    expect(readIntent({ id: 'a', payment_link: 'https://pay/x' })).toEqual({ reference: 'a', redirectUrl: 'https://pay/x' });
+    expect(readIntent({ data: { id: 'b', link: 'https://pay/y' } })).toEqual({ reference: 'b', redirectUrl: 'https://pay/y' });
+    expect(readIntent({ intent: { _id: 'c', checkout_url: 'https://pay/z' } })).toEqual({ reference: 'c', redirectUrl: 'https://pay/z' });
+    expect(readIntent({ id: 'd' })).toBeNull();
+    expect(readIntent({ id: 'e', payment_link: 'http://insecure' })).toBeNull();
+  });
+  it('describes a response without its values', () => {
+    expect(describeShape({ id: 'secret', data: { link: 'x' } })).toBe('{id:string,data:{link}}');
+  });
+});

@@ -20,6 +20,31 @@ export function intentOutcome(status) {
   return 'PENDING';
 }
 
+/** Finds the intent id and checkout link, whichever field names and nesting Modem Pay uses. */
+export function readIntent(body) {
+  const layers = [];
+  for (let node = body, depth = 0; node && typeof node === 'object' && depth < 4; node = node.data ?? node.intent ?? node.payment_intent, depth++)
+    layers.push(node);
+  for (const node of layers) {
+    const link = node.payment_link ?? node.link ?? node.checkout_url ?? node.url ?? node.paymentLink;
+    const id = node.id ?? node._id ?? node.intent_id ?? node.payment_intent_id;
+    if (typeof link === 'string' && /^https:\/\//.test(link) && id != null)
+      return { reference: String(id), redirectUrl: link };
+  }
+  return null;
+}
+
+/** Field names of a response, nested one level, without any values. */
+export function describeShape(body) {
+  if (body === null || typeof body !== 'object') return typeof body;
+  return '{' + Object.keys(body).slice(0, 20).map(key => {
+    const value = body[key];
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? key + ':{' + Object.keys(value).slice(0, 20).join(',') + '}'
+      : key + ':' + (Array.isArray(value) ? 'array' : typeof value);
+  }).join(',') + '}';
+}
+
 export class ModemPayProvider {
   name = 'modempay';
   // The customer is sent to Modem Pay's page instead of SkillLink recording a result.
@@ -69,6 +94,10 @@ export class ModemPayProvider {
       console.warn('[modempay] ' + method + ' failed: HTTP ' + response.status + ' ' + String(result?.message || result?.error || '').slice(0, 200));
       throw new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'Modem Pay could not start the payment. Please try again.');
     }
+    if (result && result.status === false) {
+      console.warn('[modempay] ' + method + ' refused: ' + String(result.message || '').slice(0, 200));
+      throw new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'Modem Pay could not start the payment. Please try again.');
+    }
     // Responses are wrapped in { data: ... }; accept both shapes.
     return result?.data ?? result;
   }
@@ -90,9 +119,13 @@ export class ModemPayProvider {
         from_sdk: false,
       },
     });
-    if (!intent?.id || !intent?.payment_link)
+    const found = readIntent(intent);
+    if (!found) {
+      // Log the shape (field names only, never values) so the cause shows in the server logs.
+      console.warn('[modempay] create: unexpected response shape ' + describeShape(intent));
       throw new ApiError(502, 'INVALID_PROVIDER_RESPONSE', 'Modem Pay returned an invalid response');
-    return { reference: String(intent.id), redirectUrl: String(intent.payment_link) };
+    }
+    return found;
   }
 
   /** Asks Modem Pay for the current state of a payment intent. */
