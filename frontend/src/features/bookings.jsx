@@ -493,7 +493,7 @@ export function Payment() {
         description="Check the amount and payment status."
       />
       {live ? (
-        <p className="small muted payment-demo-label">Modem Pay test mode · use test wallets or cards, no real money moves.</p>
+        <p className="small muted payment-demo-label">Secure checkout by Modem Pay · Wave, Afrimoney, QMoney, APS or card.</p>
       ) : <PaymentDemoLabel />}
       {returned === 'cancelled' && <Notice>Payment was cancelled. You can try again when ready.</Notice>}
       <QueryState query={booking}>

@@ -289,7 +289,11 @@ export function Notice({ children, tone = '' }) {
     </div>
   );
 }
+// Says how payments are processed: Modem Pay (test or live) or the simulated provider.
 export function PaymentDemoLabel() {
+  const provider = useApi('/payments/provider', undefined, { staleTime: 10 * 60 * 1000, retry: false });
+  if (provider.data?.provider === 'modempay')
+    return <p className="small muted payment-demo-label">Payments processed by Modem Pay · Wave, Afrimoney, QMoney, APS or card.</p>;
   return <p className="small muted payment-demo-label">Simulated payment · no real money moves.</p>;
 }
 export function Toasts() {

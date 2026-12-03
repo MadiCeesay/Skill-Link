@@ -962,11 +962,12 @@ export function Information() {
           Precise customer booking locations are shared only at the appropriate
           confirmed booking stage.
         </p>
-        <h3>Payments in this demonstration</h3>
+        <h3>Payments</h3>
         <p className="prose">
-          All checkout and earnings are simulated. No real money is collected,
-          held, released or withdrawn. No payment card or bank details are
-          needed.
+          Customers pay through Modem Pay (Wave, Afrimoney, QMoney, APS or card).
+          SkillLink holds the payment until the customer confirms the work, then
+          releases the professional's earnings. SkillLink never sees or stores
+          card or wallet details.
         </p>
         <h3>When something needs attention</h3>
         <p className="prose">

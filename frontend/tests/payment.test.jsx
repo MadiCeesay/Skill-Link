@@ -67,7 +67,7 @@ it('sends the customer to Modem Pay when the live provider is active', async () 
   </MemoryRouter></AuthProvider></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: /with Modem Pay/ }));
   await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('https://test.checkout.modempay.com/pi_1'));
-  expect(screen.getByText(/Modem Pay test mode/)).toBeInTheDocument();
+  expect(screen.getByText(/Secure checkout by Modem Pay/)).toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Payment result' })).not.toBeInTheDocument();
   vi.unstubAllGlobals();
 });

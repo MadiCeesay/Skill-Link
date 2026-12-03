@@ -19,9 +19,9 @@ const titles = {
   PROFESSIONAL_QUOTE_RECEIVED: 'You received a service quote', PROFESSIONAL_QUOTE_REVISED: 'Your service quote was revised',
   PROPOSAL_PENDING: 'You received a service proposal', PROPOSAL_ACCEPTED: 'A service proposal was accepted',
   PROPOSAL_REJECTED: 'A service proposal was declined', PROPOSAL_CANCELLED: 'A service proposal was cancelled', PROPOSAL_EXPIRED: 'A service proposal expired',
-  PAYMENT_HELD: 'Your simulated payment is held', PAYMENT_RELEASED: 'Your simulated payment was released',
-  PAYMENT_REFUNDED: 'Your simulated payment was refunded', PAYMENT_FAILED: 'Your simulated payment failed',
-  PAYMENT_PENDING: 'Your simulated payment is pending', PAYMENT_DISPUTED: 'Your simulated payment is under review',
+  PAYMENT_HELD: 'Your payment is held safely', PAYMENT_RELEASED: 'Your payment was released',
+  PAYMENT_REFUNDED: 'Your payment was refunded', PAYMENT_FAILED: 'Your payment did not go through',
+  PAYMENT_PENDING: 'Your payment is processing', PAYMENT_DISPUTED: 'Your payment is under review',
   DISPUTE_OPEN: 'A problem was reported', DISPUTE_RESOLVED: 'Your dispute was resolved', NEW_REVIEW: 'You received a review',
   NEW_MESSAGE: 'You have a new message', NEW_MATCHING_JOB: 'New job in your area', VERIFICATION_APPROVED: 'Your identity verification was approved',
   VERIFICATION_REJECTED: 'Your identity verification needs attention',
@@ -39,7 +39,7 @@ export function notificationCopy(type, context = {}) {
   else if (type === 'NEW_MESSAGE' && other) message = `${other} sent you a message about the ${work}.`;
   else if (type === 'NEW_REVIEW' && customer) message = `${customer} reviewed the ${work}.`;
   else if (type === 'BOOKING_CONFIRMED') message = `Your ${work}${withPerson} is confirmed.`;
-  else if (type === 'BOOKING_AWAITING_PAYMENT') message = `Your ${work}${withPerson} is ready. Complete the simulated payment to confirm it.`;
+  else if (type === 'BOOKING_AWAITING_PAYMENT') message = `Your ${work}${withPerson} is ready. Pay to confirm it.`;
   else if (['NEW_QUOTE', 'PROFESSIONAL_QUOTE_RECEIVED', 'PROFESSIONAL_QUOTE_REVISED'].includes(type) && other) message = `${other} ${type.endsWith('REVISED') ? 'revised the quote' : 'sent you a quote'} for the ${work}.`;
   else if (type === 'QUOTE_REQUESTED' && other) message = `${other} requested a quote for the ${work}.`;
   else if (type.startsWith('PAYMENT_')) message = `${title} for your ${work}${withPerson}.`;
