@@ -285,7 +285,7 @@ export function paymentService(config, provider) {
       if (!provider.redirects || !provider.verifySignature(rawBody, signature))
         throw new ApiError(400, 'INVALID_SIGNATURE', 'Webhook signature is invalid');
       const { event, payload = {} } = JSON.parse(rawBody);
-      const outcomes = { 'charge.succeeded': 'SUCCEEDED', 'charge.failed': 'FAILED', 'payment_intent.cancelled': 'FAILED' };
+      const outcomes = { 'charge.succeeded': 'SUCCEEDED', 'charge.failed': 'FAILED', 'charge.cancelled': 'FAILED', 'payment_intent.cancelled': 'FAILED' };
       if (!outcomes[event]) return {};
       const metadata = payload.metadata || payload.payment_intent?.metadata || {};
       const paymentId = mongoose.isValidObjectId(metadata.payment_id) ? metadata.payment_id : null;
