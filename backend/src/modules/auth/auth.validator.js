@@ -4,7 +4,9 @@ const password = z.string().min(8).max(72)
   .refine(v => Buffer.byteLength(v, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes')
   .regex(/[a-z]/, 'Include a lowercase letter').regex(/[A-Z]/, 'Include an uppercase letter').regex(/[0-9]/, 'Include a number');
 const phone = z.string().trim().transform(v => v.replace(/[ ()-]/g, ''))
-  .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use international format, for example +220 followed by your 7 or 9 digit number'));
+  .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use international format, for example +220 followed by your 7-digit number')
+    // Gambian numbers are +220 followed by exactly 7 digits.
+    .refine(v => !v.startsWith('+220') || /^\+220\d{7}$/.test(v), 'Gambian numbers are +220 followed by 7 digits'));
 export const registrationSchema = z.object({
   firstName: z.string().trim().min(1).max(80), lastName: z.string().trim().min(1).max(80),
   email, phoneNumber: phone, password,

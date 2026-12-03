@@ -52,6 +52,7 @@ describe('registration and validation', () => {
     const user = await User.findOne().select('+passwordHash'); expect(user.passwordHash).not.toBe(credentials.password); expect(bcrypt.getRounds(user.passwordHash)).toBe(12); expect(await bcrypt.compare(credentials.password, user.passwordHash)).toBe(true); expect(user.toJSON().passwordHash).toBeUndefined();
   });
   it('rejects storing plaintext through passwordHash', async () => { const { password, ...fields } = credentials; await expect(User.create({ ...fields, role: 'CUSTOMER', passwordHash: password })).rejects.toThrow(); expect(await User.countDocuments()).toBe(0); });
+  it('accepts only 7 digits after +220', async () => { for (const phoneNumber of ['+220700000', '+22070000011', '+220877123456']) { const r = await register('customer', { phoneNumber }); expect(r.status).toBe(400); } });
   it('rejects duplicate normalized email', async () => { await register(); const r = await register('worker', { email: 'AWA@example.test', phoneNumber: '+2207000002' }); expect(r.status).toBe(409); });
   it('rejects duplicate phone', async () => { await register(); expect((await register('worker', { email: 'other@example.test' })).status).toBe(409); });
   it('enforces unique indexes for simultaneous registration', async () => { const r = await Promise.all([register(), register()]); expect(r.map(x => x.status).sort()).toEqual([201, 409]); expect(await User.countDocuments()).toBe(1); });
