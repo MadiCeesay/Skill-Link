@@ -4,16 +4,21 @@ import { ROLES, ACCOUNT_STATUSES } from '../../constants/roles.js';
 const schema = new mongoose.Schema({
   firstName: { type: String, required: true, trim: true, maxlength: 80 },
   lastName: { type: String, required: true, trim: true, maxlength: 80 },
-  email: { type: String, required: true, lowercase: true, trim: true, unique: true, maxlength: 254 },
+  // Optional: people who sign in with their phone number may have no email.
+  email: { type: String, lowercase: true, trim: true, maxlength: 254 },
   phoneNumber: { type: String, required: true, unique: true, match: /^\+[1-9]\d{7,14}$/ },
-  passwordHash: { type: String, required: true, select: false },
+  // Absent for phone sign-in accounts, which use one-time codes instead.
+  passwordHash: { type: String, select: false },
   role: { type: String, enum: ROLES, required: true },
   profileImage: { type: String, default: null },
   accountStatus: { type: String, enum: ACCOUNT_STATUSES, default: 'ACTIVE' },
   emailVerified: { type: Boolean, default: false },
+  phoneVerified: { type: Boolean, default: false },
   adminMetricsExcludedAt: Date,
   tokenVersion: { type: Number, default: 0, select: false },
 }, { timestamps: true, strict: 'throw' });
+// Unique only when present, so several phone-only accounts can have no email.
+schema.index({ email: 1 }, { unique: true, name: 'email_unique_when_set', partialFilterExpression: { email: { $type: 'string' } } });
 // Only the virtual accepts plaintext; normal updates must never write passwordHash.
 schema.virtual('password').set(function (value) { this.$locals.password = value; });
 schema.pre('validate', async function () {
@@ -33,7 +38,7 @@ schema.pre('validate', async function () {
 schema.set('toJSON', { transform(_doc, ret) { delete ret.passwordHash; delete ret.tokenVersion; delete ret.__v; return ret; } });
 export const User = mongoose.model('User', schema);
 export function publicUser(user) {
-  return { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email,
+  return { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email ?? null,
     phoneNumber: user.phoneNumber, role: user.role, profileImage: user.profileImage,
-    accountStatus: user.accountStatus, emailVerified: user.emailVerified, createdAt: user.createdAt, updatedAt: user.updatedAt };
+    accountStatus: user.accountStatus, emailVerified: user.emailVerified, phoneVerified: Boolean(user.phoneVerified), createdAt: user.createdAt, updatedAt: user.updatedAt };
 }

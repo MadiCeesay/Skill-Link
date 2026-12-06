@@ -109,7 +109,7 @@ export function notificationService(email, sms = new DisabledSmsProvider(), appU
       ) {
         try {
           const user = await User.findById(recipient).select('email');
-          if (user)
+          if (user?.email)
             await email.send({
               to: user.email,
               subject: 'SkillLink update',

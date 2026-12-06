@@ -24,20 +24,36 @@ import {
 } from '../components/ui';
 import { useAuth } from '../api/auth';
 import { api } from '../api/client';
+import { useApi } from '../api/hooks';
+import { PhoneSignIn } from '../components/PhoneSignIn';
 import { homeFor } from '../utils/policy';
 export function AuthPage() {
   const { kind } = useParams(),
     register = !!kind,
-    { user, login } = useAuth(),
+    { user, login, startSession } = useAuth(),
     navigate = useNavigate(),
     location = useLocation();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
     [show, setShow] = useState(false),
-    [created, setCreated] = useState(false);
+    [created, setCreated] = useState(false),
+    [method, setMethod] = useState('phone'),
+    phoneStatus = useApi('/auth/phone/status'),
+    phoneReady = !!phoneStatus.data?.available,
+    usePhone = phoneReady && method === 'phone';
   if (user) return <Navigate to={homeFor(user.role)} replace />;
   if (register && !['customer', 'worker'].includes(kind))
     return <Navigate to="/register/customer" replace />;
+  const goOn = (person, isNew) => {
+    const from = location.state?.from;
+    const target =
+      from?.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')
+        ? from
+        : person.role === 'WORKER' && isNew
+          ? '/work/profile'
+          : homeFor(person.role);
+    navigate(target, { replace: true });
+  };
   async function submit(e) {
     e.preventDefault();
     setError(null);
@@ -54,16 +70,7 @@ export function AuthPage() {
         email: values.email,
         password: values.password,
       });
-      const from = location.state?.from;
-      const target =
-        from?.startsWith('/') &&
-        !from.startsWith('//') &&
-        !from.startsWith('/login')
-          ? from
-          : person.role === 'WORKER' && register
-            ? '/work/profile'
-            : homeFor(person.role);
-      navigate(target, { replace: true });
+      goOn(person, register);
     } catch (err) {
       setError(err);
     } finally {
@@ -126,7 +133,9 @@ export function AuthPage() {
               ? 'Create your ' +
                 (kind === 'worker' ? 'professional' : 'customer') +
                 ' account.'
-              : 'Enter your email and password.'}
+              : usePhone
+                ? 'Use your phone number. We’ll text you a code.'
+                : 'Enter your email and password.'}
           </p>
           {register && (
             <div className="segmented">
@@ -144,6 +153,23 @@ export function AuthPage() {
               </Link>
             </div>
           )}
+          {phoneReady && (
+            <div className="segmented method-switch" role="tablist" aria-label="How to continue">
+              <button type="button" role="tab" aria-selected={usePhone} className={usePhone ? 'active' : ''} onClick={() => setMethod('phone')}>
+                Phone number
+              </button>
+              <button type="button" role="tab" aria-selected={!usePhone} className={!usePhone ? 'active' : ''} onClick={() => setMethod('email')}>
+                Email
+              </button>
+            </div>
+          )}
+          {usePhone ? (
+            <PhoneSignIn
+              key={kind || 'login'}
+              role={kind === 'worker' ? 'WORKER' : 'CUSTOMER'}
+              onSignedIn={(data, { isNew }) => goOn(startSession(data), isNew)}
+            />
+          ) : (
           <form onSubmit={submit} className="form-stack" key={kind || 'login'}>
             {register && (
               <div className="two-grid">
@@ -223,6 +249,7 @@ export function AuthPage() {
               <ArrowUpRight size={18} />
             </Button>
           </form>
+          )}
           <p className="small muted">
             {register ? (
               <>

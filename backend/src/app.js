@@ -114,8 +114,6 @@ export function createApp(config, options = {}) {
         });
     return success(res, { status: 'ready' });
   });
-  const auth = authService(config);
-  const protect = authenticate(auth);
   const provider =
     options.mediaProvider ??
     (config.MEDIA_PROVIDER === 'cloudinary'
@@ -128,6 +126,9 @@ export function createApp(config, options = {}) {
   const smsProvider = options.smsProvider ?? (config.SMS_PROVIDER === 'smsto'
     ? new SmsToProvider({ apiKey: config.SMSTO_API_KEY, senderId: config.SMSTO_SENDER_ID })
     : new DisabledSmsProvider());
+  // Sign-in codes go out through the same SMS provider as alerts.
+  const auth = authService(config, { sms: smsProvider });
+  const protect = authenticate(auth);
   const push = options.pushService ?? pushService({
     publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT,
   });

@@ -32,6 +32,12 @@ export function AuthProvider({ children }) {
     session.set(data);
     return data.user;
   };
+  // Phone sign-in returns the same session data as email login.
+  const startSession = (data) => {
+    cache.clear();
+    session.set(data);
+    return data.user;
+  };
   const logout = async () => {
     try {
       await api('/auth/logout', { method: 'POST', body: {} });
@@ -42,7 +48,7 @@ export function AuthProvider({ children }) {
   };
   return (
     <AuthContext.Provider
-      value={{ user: value?.user, token: value?.accessToken, login, logout }}
+      value={{ user: value?.user, token: value?.accessToken, login, startSession, logout }}
     >
       {ready ? children : <p role="status">Restoring your session…</p>}
     </AuthContext.Provider>

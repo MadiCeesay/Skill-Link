@@ -4790,3 +4790,60 @@ td .actions {
   .push-card { flex-wrap: wrap; }
   .push-card > .button { width: 100%; }
 }
+
+/* Phone sign-in */
+.segmented > button {
+  padding: 8px 12px;
+  flex: 1;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.segmented > button.active {
+  background: white;
+  border-radius: 6px;
+  color: var(--primary);
+  box-shadow: 0 2px 8px #00000005;
+}
+.method-switch { margin-bottom: 18px; }
+.phone-input {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line, #e6ded5);
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+}
+.phone-input:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
+.phone-input > span {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: #fff0e3;
+  color: var(--ink, #171410);
+  font-weight: 600;
+}
+.phone-input > input { flex: 1; border: 0 !important; outline: none; min-width: 0; }
+.code-input {
+  font-size: 24px !important;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.phone-actions { display: flex; justify-content: space-between; gap: 12px; }
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+}
+.link-button:disabled { color: var(--muted); cursor: default; }

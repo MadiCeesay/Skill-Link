@@ -1,12 +1,23 @@
 import bcrypt from 'bcryptjs';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import mongoose from 'mongoose';
 import { User, publicUser } from '../users/user.model.js';
 import { Session } from './session.model.js';
+import { PhoneCode } from './phone-code.model.js';
 import { tokenService, hashToken } from './token.service.js';
 import { seconds } from '../../config/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 const denied = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-export function authService(config) {
+export const CODE_TTL_SECONDS = 300;
+export const RESEND_AFTER_SECONDS = 60;
+export const MAX_CODES_PER_HOUR = 5;
+export const MAX_ATTEMPTS = 5;
+export function authService(config, { sms = { available: false, send: async () => ({ delivered: false }) } } = {}) {
+  // Without an SMS provider, codes are only shown on screen outside production (for local testing).
+  const showCodes = !sms.available && config.NODE_ENV !== 'production';
+  const phoneSignInAvailable = () => sms.available || showCodes;
+  const codeHash = (phoneNumber, code) => createHmac('sha256', config.JWT_ACCESS_SECRET).update('phone-code:' + phoneNumber + ':' + code).digest('hex');
+  const sameHash = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const tokens = tokenService(config);
   // Dummy comparison keeps unknown-email logins on the expensive hashing path.
   const dummyHash = bcrypt.hash('Dummy-password-1234', 12);
@@ -33,6 +44,60 @@ export function authService(config) {
       const matches = await bcrypt.compare(password, user?.passwordHash ?? await dummyHash);
       if (!user || !matches) throw denied();
       assertActive(user);
+      return createSession(user);
+    },
+    phoneStatus() {
+      return { available: phoneSignInAvailable(), codeLength: 6, expiresIn: CODE_TTL_SECONDS };
+    },
+    async startPhoneSignIn({ phoneNumber }) {
+      if (!phoneSignInAvailable()) throw new ApiError(503, 'PHONE_SIGNIN_UNAVAILABLE', 'Phone sign-in is not available right now. Please use your email.');
+      const now = Date.now();
+      const recent = await PhoneCode.find({ phoneNumber, createdAt: mongoose.trusted({ $gt: new Date(now - 3600_000) }) }).sort({ createdAt: -1 }).select('createdAt').lean();
+      const wait = recent[0] ? Math.ceil((recent[0].createdAt.getTime() + RESEND_AFTER_SECONDS * 1000 - now) / 1000) : 0;
+      if (wait > 0) throw new ApiError(429, 'CODE_RECENTLY_SENT', 'Please wait ' + wait + ' seconds before asking for another code.', { retryAfter: wait });
+      if (recent.length >= MAX_CODES_PER_HOUR) throw new ApiError(429, 'TOO_MANY_CODES', 'Too many codes requested for this number. Please try again in an hour.');
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      // A new code replaces any earlier one.
+      await PhoneCode.updateMany({ phoneNumber, consumedAt: null }, { $set: { consumedAt: new Date(now) } });
+      const record = await PhoneCode.create({ phoneNumber, codeHash: codeHash(phoneNumber, code), expiresAt: new Date(now + CODE_TTL_SECONDS * 1000) });
+      if (sms.available) {
+        try {
+          await sms.send({ to: phoneNumber, message: 'Your SkillLink code is ' + code + '. It expires in 5 minutes. Never share it with anyone.' });
+        } catch (error) {
+          console.warn('[phone-signin] code not sent: ' + String(error?.message || error).slice(0, 160));
+          await PhoneCode.deleteOne({ _id: record._id });
+          throw new ApiError(502, 'CODE_NOT_SENT', 'We could not send the code. Please check the number and try again.');
+        }
+      }
+      return { sent: true, expiresIn: CODE_TTL_SECONDS, resendAfter: RESEND_AFTER_SECONDS, ...(showCodes ? { devCode: code } : {}) };
+    },
+    async verifyPhoneSignIn({ phoneNumber, code, firstName, lastName, role }) {
+      const expired = () => new ApiError(400, 'CODE_EXPIRED', 'This code has expired. Ask for a new one.');
+      // Count the attempt before checking, so guesses are limited even when sent in parallel.
+      const record = await PhoneCode.findOneAndUpdate(
+        { phoneNumber, consumedAt: null, expiresAt: mongoose.trusted({ $gt: new Date() }) },
+        { $inc: { attempts: 1 } }, { sort: { createdAt: -1 }, new: true });
+      if (!record) throw expired();
+      if (record.attempts > MAX_ATTEMPTS) {
+        await PhoneCode.updateOne({ _id: record._id }, { $set: { consumedAt: new Date() } });
+        throw new ApiError(429, 'TOO_MANY_ATTEMPTS', 'Too many wrong codes. Ask for a new one.');
+      }
+      if (!sameHash(record.codeHash, codeHash(phoneNumber, code))) {
+        const left = MAX_ATTEMPTS - record.attempts;
+        throw new ApiError(400, 'INVALID_CODE', left > 0 ? 'That code is not right. ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : 'That code is not right. Ask for a new one.', { attemptsLeft: left });
+      }
+      let user = await User.findOne({ phoneNumber }).select('+tokenVersion');
+      // A new number with a correct code: ask for a name first, keeping the code valid.
+      if (!user && (!firstName || !lastName)) return { needsProfile: true };
+      const consumed = await PhoneCode.findOneAndUpdate({ _id: record._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
+      if (!consumed) throw expired();
+      if (user) {
+        assertActive(user);
+        if (!user.phoneVerified) { user.phoneVerified = true; await user.save(); }
+      } else {
+        user = new User({ firstName, lastName, phoneNumber, role: role === 'WORKER' ? 'WORKER' : 'CUSTOMER', phoneVerified: true });
+        await user.save();
+      }
       return createSession(user);
     },
     async refresh(refreshToken) {

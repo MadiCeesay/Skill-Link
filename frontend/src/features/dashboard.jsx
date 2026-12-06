@@ -37,7 +37,7 @@ export function Account() {
           <dl className="details">
             <div>
               <dt>Email</dt>
-              <dd>{user.email}</dd>
+              <dd>{user.email || "Not added"}</dd>
             </div>
             <div>
               <dt>Phone</dt>
