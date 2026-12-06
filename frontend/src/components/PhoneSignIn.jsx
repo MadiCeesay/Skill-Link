@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowLeft } from 'lucide-react';
+import { ArrowUpRight, ArrowLeft, MessageSquareText, MessageCircle } from 'lucide-react';
 import { Button, Field, ErrorNotice } from './ui';
 import { api } from '../api/client';
 
-// Sign in (or sign up) with a Gambian phone number and a 6-digit code sent by SMS.
-export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
+const CHANNEL_NAMES = { sms: 'SMS', whatsapp: 'WhatsApp' };
+
+// Sign in (or sign up) with a Gambian phone number and a 6-digit code sent by SMS or WhatsApp.
+export function PhoneSignIn({ role = 'CUSTOMER', channels = ['sms'], onSignedIn }) {
   const [step, setStep] = useState('phone'),
+    [channel, setChannel] = useState(channels[0] || 'sms'),
+    [sentBy, setSentBy] = useState(null),
     [digits, setDigits] = useState(''),
     [code, setCode] = useState(''),
     [devCode, setDevCode] = useState(null),
@@ -38,7 +42,8 @@ export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
   }
   const sendCode = () =>
     run(async () => {
-      const data = await api('/auth/phone/start', { method: 'POST', body: { phoneNumber } });
+      const data = await api('/auth/phone/start', { method: 'POST', body: { phoneNumber, channel } });
+      setSentBy(data.channel || channel);
       setDevCode(data.devCode || null);
       setResendIn(data.resendAfter || 60);
       setCode('');
@@ -60,7 +65,8 @@ export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
         className="form-stack"
         onSubmit={(e) => {
           e.preventDefault();
-          sendCode();
+          setError(null);
+          setStep('channel');
         }}
       >
         <div className="field">
@@ -81,13 +87,53 @@ export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
               onChange={(e) => setDigits(e.target.value.replace(/\D/g, '').slice(0, 7))}
             />
           </div>
-          <small id="phone-digits-hint">We’ll text you a 6-digit code. No password needed.</small>
+          <small id="phone-digits-hint">We’ll send you a 6-digit code. No password needed.</small>
         </div>
+        <Button type="submit" disabled={digits.length !== 7}>
+          Continue
+          <ArrowUpRight size={18} />
+        </Button>
+      </form>
+    );
+
+  if (step === 'channel')
+    return (
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendCode();
+        }}
+      >
+        <fieldset className="channel-options">
+          <legend>
+            How should we send your code to <strong>+220 {digits}</strong>?
+          </legend>
+          {channels.map((option) => (
+            <label key={option} className={'channel-option' + (channel === option ? ' selected' : '')}>
+              <input
+                type="radio"
+                name="channel"
+                value={option}
+                checked={channel === option}
+                onChange={() => setChannel(option)}
+              />
+              {option === 'whatsapp' ? <MessageCircle size={20} /> : <MessageSquareText size={20} />}
+              <span>
+                <strong>{CHANNEL_NAMES[option]}</strong>
+                <small>{option === 'whatsapp' ? 'Get the code in WhatsApp' : 'Get the code as a text message'}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         {error && <ErrorNotice error={error} />}
-        <Button type="submit" disabled={busy || digits.length !== 7 || resendIn > 0}>
+        <Button type="submit" disabled={busy || resendIn > 0}>
           {busy ? 'Sending code…' : resendIn > 0 ? `Send code in ${resendIn}s` : 'Send code'}
           <ArrowUpRight size={18} />
         </Button>
+        <button type="button" className="link-button small" onClick={() => { setStep('phone'); setError(null); }}>
+          <ArrowLeft size={14} /> Change number
+        </button>
       </form>
     );
 
@@ -101,7 +147,8 @@ export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
         }}
       >
         <p className="muted">
-          Enter the 6-digit code we sent to <strong>+220 {digits}</strong>.
+          Enter the 6-digit code we sent by {CHANNEL_NAMES[sentBy] || 'SMS'} to <strong>+220 {digits}</strong>.
+          {sentBy && sentBy !== channel && ` ${CHANNEL_NAMES[channel]} wasn’t available, so we sent it by ${CHANNEL_NAMES[sentBy]}.`}
         </p>
         {devCode && (
           <p className="notice" role="status">
@@ -134,8 +181,8 @@ export function PhoneSignIn({ role = 'CUSTOMER', onSignedIn }) {
           <ArrowUpRight size={18} />
         </Button>
         <div className="phone-actions small">
-          <button type="button" className="link-button" onClick={() => { setStep('phone'); setError(null); }}>
-            <ArrowLeft size={14} /> Change number
+          <button type="button" className="link-button" onClick={() => { setStep('channel'); setError(null); }}>
+            <ArrowLeft size={14} /> Back
           </button>
           <button type="button" className="link-button" disabled={busy || resendIn > 0} onClick={sendCode}>
             {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}

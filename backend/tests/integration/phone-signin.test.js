@@ -125,6 +125,39 @@ describe('phone sign-in', () => {
     expect(res.body.data.devCode).toMatch(/^\d{6}$/);
   });
 
+  it('offers only SMS with an SMS provider, and refuses WhatsApp', async () => {
+    expect((await request(app).get('/api/auth/phone/status')).body.data.channels).toEqual(['sms']);
+    const res = await request(app).post('/api/auth/phone/start').send({ phoneNumber: phone, channel: 'whatsapp' });
+    expect(res.body.error.code).toBe('CHANNEL_UNAVAILABLE');
+    expect(sms.send).not.toHaveBeenCalled();
+  });
+
+  it('sends and checks WhatsApp codes through Twilio Verify', async () => {
+    const verify = { start: vi.fn(async (_to, channel) => ({ channel })), check: vi.fn(async (_to, code) => code === '246810' ? 'approved' : 'wrong') };
+    const twilio = createApp(config, { authLimit: 10000, globalLimit: 10000, smsProvider: sms, verifyProvider: verify });
+    expect((await request(twilio).get('/api/auth/phone/status')).body.data.channels).toEqual(['sms', 'whatsapp']);
+    const sent = await request(twilio).post('/api/auth/phone/start').send({ phoneNumber: phone, channel: 'whatsapp' });
+    expect(sent.body.data).toMatchObject({ sent: true, channel: 'whatsapp' });
+    expect(verify.start).toHaveBeenCalledWith(phone, 'whatsapp');
+    expect(sms.send).not.toHaveBeenCalled();
+    const v = body => request(twilio).post('/api/auth/phone/verify').send({ phoneNumber: phone, ...body });
+    expect((await v({ code: '111111' })).body.error.code).toBe('INVALID_CODE');
+    expect((await v({ code: '246810' })).body.data).toEqual({ needsProfile: true });
+    // Twilio approves once; the name step reuses the approved code without asking Twilio again.
+    const done = await v({ code: '246810', firstName: 'Fatou', lastName: 'Jobe' });
+    expect(done.status).toBe(200);
+    expect(done.body.data.user).toMatchObject({ firstName: 'Fatou', phoneVerified: true });
+    expect(verify.check).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a code Twilio no longer knows as expired', async () => {
+    const verify = { start: vi.fn(async (_to, channel) => ({ channel })), check: vi.fn(async () => 'expired') };
+    const twilio = createApp(config, { authLimit: 10000, globalLimit: 10000, smsProvider: sms, verifyProvider: verify });
+    await request(twilio).post('/api/auth/phone/start').send({ phoneNumber: phone, channel: 'sms' });
+    const res = await request(twilio).post('/api/auth/phone/verify').send({ phoneNumber: phone, code: '123456' });
+    expect(res.body.error.code).toBe('CODE_EXPIRED');
+  });
+
   it('keeps no record when the SMS fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     sms.send.mockRejectedValueOnce(new Error('HTTP 500'));

@@ -167,6 +167,7 @@ export function AuthPage() {
             <PhoneSignIn
               key={kind || 'login'}
               role={kind === 'worker' ? 'WORKER' : 'CUSTOMER'}
+              channels={phoneStatus.data.channels || ['sms']}
               onSignedIn={(data, { isNew }) => goOn(startSession(data), isNew)}
             />
           ) : (

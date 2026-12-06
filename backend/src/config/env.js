@@ -26,6 +26,12 @@ export function loadConfig(input = process.env) {
     SMS_PROVIDER: z.enum(['disabled', 'smsto']).default('disabled'),
     SMSTO_API_KEY: optionalCredential,
     SMSTO_SENDER_ID: z.preprocess(v => v === '' ? undefined : v, z.string().max(11).optional()),
+    // Phone sign-in codes. 'sms' uses SMS_PROVIDER above (SMS only); 'twilio' uses Twilio Verify
+    // for both SMS and WhatsApp codes.
+    PHONE_CODE_PROVIDER: z.enum(['sms', 'twilio']).default('sms'),
+    TWILIO_ACCOUNT_SID: optionalCredential,
+    TWILIO_AUTH_TOKEN: optionalCredential,
+    TWILIO_VERIFY_SERVICE_SID: optionalCredential,
     // Payments: 'mock' records a chosen result (demos, tests); 'modempay' uses Modem Pay checkout.
     PAYMENT_PROVIDER: z.enum(['mock', 'modempay']).default('mock'),
     MODEMPAY_SECRET_KEY: optionalCredential,

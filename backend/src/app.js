@@ -13,6 +13,7 @@ import { paymentService } from './modules/payments/payment.service.js';
 import { MockPaymentProvider } from './providers/payments/mock.provider.js';
 import { ModemPayProvider } from './providers/payments/modempay.provider.js';
 import { SmsToProvider, DisabledSmsProvider } from './providers/sms/smsto.provider.js';
+import { TwilioVerifyProvider } from './providers/verify/twilio-verify.provider.js';
 import { pushService } from './modules/push/push.service.js';
 import { pushRoutes } from './modules/push/push.routes.js';
 import { conversationService } from './modules/conversations/conversation.service.js';
@@ -126,8 +127,11 @@ export function createApp(config, options = {}) {
   const smsProvider = options.smsProvider ?? (config.SMS_PROVIDER === 'smsto'
     ? new SmsToProvider({ apiKey: config.SMSTO_API_KEY, senderId: config.SMSTO_SENDER_ID })
     : new DisabledSmsProvider());
-  // Sign-in codes go out through the same SMS provider as alerts.
-  const auth = authService(config, { sms: smsProvider });
+  // Sign-in codes: Twilio Verify (SMS and WhatsApp), or the SMS provider used for alerts.
+  const verifyProvider = options.verifyProvider ?? (config.PHONE_CODE_PROVIDER === 'twilio'
+    ? new TwilioVerifyProvider({ accountSid: config.TWILIO_ACCOUNT_SID, authToken: config.TWILIO_AUTH_TOKEN, serviceSid: config.TWILIO_VERIFY_SERVICE_SID })
+    : null);
+  const auth = authService(config, { sms: smsProvider, verify: verifyProvider });
   const protect = authenticate(auth);
   const push = options.pushService ?? pushService({
     publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT,

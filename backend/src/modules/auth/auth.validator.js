@@ -14,7 +14,7 @@ export const registrationSchema = z.object({
 export const loginSchema = z.object({ email, password: z.string().min(1).max(72).refine(v => Buffer.byteLength(v, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes') }).strict();
 export const refreshSchema = z.object({ refreshToken: z.string().min(1).max(4096) }).strict();
 export const emptyBodySchema = z.object({}).strict().default({});
-export const phoneStartSchema = z.object({ phoneNumber: phone }).strict();
+export const phoneStartSchema = z.object({ phoneNumber: phone, channel: z.enum(['sms', 'whatsapp']).default('sms') }).strict();
 export const phoneVerifySchema = z.object({
   phoneNumber: phone,
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),

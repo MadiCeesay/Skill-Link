@@ -2,9 +2,9 @@
 
 Customers and workers can sign in with their phone number instead of an email and password.
 
-1. They enter their number (+220 and 7 digits) and tap **Send code**.
-2. SkillLink texts a 6-digit code: "Your SkillLink code is 123456. It expires in 5 minutes."
-3. They type the code. An existing account is signed in straight away. A new number is asked
+1. They enter their number (+220 and 7 digits) and tap **Continue**.
+2. They choose **SMS** or **WhatsApp** and tap **Send code**.
+3. They type the 6-digit code. An existing account is signed in straight away. A new number is asked
    for a first and last name once, then a customer (or, from the worker sign-up page, a worker)
    account is created with no email or password.
 
@@ -12,17 +12,38 @@ Email and password sign-in keeps working as a second option.
 
 ## Turning it on
 
-Codes go out through the SMS provider used for alerts:
+There are two ways to send codes. Set them on Render; never commit the keys.
+
+**SMS and WhatsApp (Twilio Verify)** — recommended:
 
 ```
+PHONE_CODE_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=AC...          # Twilio Console → Account info
+TWILIO_AUTH_TOKEN=...             # Twilio Console → Account info
+TWILIO_VERIFY_SERVICE_SID=VA...   # Twilio Console → Verify → Services → Create
+```
+
+In the Verify service, turn on the SMS and WhatsApp channels. WhatsApp needs your own
+WhatsApp sender (a WhatsApp Business number registered in Twilio, which needs Meta business
+verification). Until that is done, Twilio sends WhatsApp requests by SMS instead, and the
+app tells the person it came by SMS.
+
+Twilio creates and checks the codes itself; SkillLink never sees them. A Twilio trial account
+only sends to numbers you have verified in the Twilio Console.
+
+**SMS only (SMS.to)**, using the same provider as SMS alerts:
+
+```
+PHONE_CODE_PROVIDER=sms
 SMS_PROVIDER=smsto
-SMSTO_API_KEY=...        # from sms.to, entered on Render, never committed
+SMSTO_API_KEY=...
 SMSTO_SENDER_ID=SkillLink
 ```
 
-While `SMS_PROVIDER=disabled`:
+With neither set up:
 - in production the phone option is hidden and only email sign-in shows;
-- locally (`NODE_ENV=development`) no SMS is sent and the code is shown on screen, for testing.
+- locally (`NODE_ENV=development`) both SMS and WhatsApp can be chosen, nothing is sent, and the
+  code is shown on screen, for testing.
 
 ## Limits and safety
 
