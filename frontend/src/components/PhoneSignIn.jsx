@@ -149,12 +149,18 @@ export function PhoneSignIn({ role = 'CUSTOMER', channels = ['sms'], onSignedIn 
         }}
       >
         <p className="muted">
-          Enter the 6-digit code we sent by {CHANNEL_NAMES[sentBy] || 'SMS'} to <strong>+220 {digits}</strong>.
-          {sentBy && sentBy !== channel && ` ${CHANNEL_NAMES[channel]} wasn’t available, so we sent it by ${CHANNEL_NAMES[sentBy]}.`}
+          {devCode ? (
+            <>Enter the 6-digit code for <strong>+220 {digits}</strong>, shown below.</>
+          ) : (
+            <>
+              Enter the 6-digit code we sent by {CHANNEL_NAMES[sentBy] || 'SMS'} to <strong>+220 {digits}</strong>.
+              {sentBy && sentBy !== channel && ` ${CHANNEL_NAMES[channel]} wasn’t available, so we sent it by ${CHANNEL_NAMES[sentBy]}.`}
+            </>
+          )}
         </p>
         {devCode && (
           <p className="notice" role="status">
-            {demo ? 'Demo number' : 'Test mode'}, no message sent. Your code is <strong>{devCode}</strong>.
+            Your code is <strong>{devCode}</strong>
           </p>
         )}
         <div className="field">

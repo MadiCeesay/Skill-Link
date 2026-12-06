@@ -134,7 +134,9 @@ export function AuthPage() {
                 (kind === 'worker' ? 'professional' : 'customer') +
                 ' account.'
               : usePhone
-                ? 'Use your phone number. We’ll text you a code.'
+                ? phoneStatus.data?.demo
+                  ? 'Use your phone number and a one-time code.'
+                  : 'Use your phone number. We’ll send you a code.'
                 : 'Enter your email and password.'}
           </p>
           {register && (
