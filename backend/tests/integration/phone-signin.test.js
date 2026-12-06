@@ -61,7 +61,7 @@ describe('phone sign-in', () => {
       const res = await request(app).post('/api/auth/phone/verify').send({ phoneNumber: number, code: lastCode(), firstName: 'A', lastName: 'B' });
       expect(res.status).toBe(200);
     }
-    expect(await User.countDocuments({ email: { $exists: false } })).toBe(2);
+    expect(await User.collection.countDocuments({ email: { $exists: false } })).toBe(2);
   });
 
   it('signs in an existing email account by its phone number', async () => {
@@ -95,7 +95,7 @@ describe('phone sign-in', () => {
     expect(again.status).toBe(429);
     expect(again.body.error.code).toBe('CODE_RECENTLY_SENT');
     // Pretend earlier codes were sent over the last hour.
-    await PhoneCode.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120_000) } }, { timestamps: false });
+    await PhoneCode.collection.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120_000) } });
     const earlier = new Date(Date.now() - 120_000);
     await PhoneCode.collection.insertMany(Array.from({ length: 4 }, () => ({ phoneNumber: phone, codeHash: 'x', attempts: 0, consumedAt: earlier, expiresAt: earlier, createdAt: earlier, updatedAt: earlier })));
     expect((await start()).body.error.code).toBe('TOO_MANY_CODES');
@@ -105,9 +105,10 @@ describe('phone sign-in', () => {
   it('a new code replaces the old one', async () => {
     await start();
     const old = lastCode();
-    await PhoneCode.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120_000) } }, { timestamps: false });
+    await PhoneCode.collection.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120_000) } });
     await start();
     const fresh = lastCode();
+    expect(sms.send).toHaveBeenCalledTimes(2);
     if (old !== fresh) expect((await verify({ code: old })).body.error.code).toBe('INVALID_CODE');
     expect((await verify({ code: fresh, firstName: 'A', lastName: 'B' })).status).toBe(200);
   });

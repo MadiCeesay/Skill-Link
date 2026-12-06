@@ -76,7 +76,7 @@ describe('new job alerts', () => {
   });
   it('shows the alert on the worker notifications page with its own text', async () => {
     await postJob();
-    const r = await api('get', '/notifications?page=1&limit=10', plumber);
+    const r = await api('get', '/notifications/me?page=1&limit=10', plumber);
     expect(r.body.data.notifications[0]).toMatchObject({ type: 'NEW_MATCHING_JOB', message: expect.stringContaining('plumbing job in Bakau') });
   });
   it('does not alert anyone when no worker matches', async () => {
