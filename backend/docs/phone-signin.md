@@ -62,3 +62,17 @@ hour after they expire. Asking for a new code cancels the previous one.
 
 Email is now optional, so the old unique `email_1` index is replaced at startup by
 `email_unique_when_set`, which is unique only for accounts that have an email.
+
+## Demo numbers (live site without an SMS account)
+
+To show phone sign-in on the live site before an SMS account is connected, list a few demo
+numbers on Render:
+
+```
+PHONE_DEMO_NUMBERS=+2207000001,+2207000002
+```
+
+The **Phone number / Email** switch then appears for everyone, but only these numbers can get a
+code, and it is shown on screen ("Demo number, no message sent"). Any other number is refused
+with "Phone sign-in is in demo mode…". Demo mode switches off by itself once Twilio or SMS.to
+is connected.

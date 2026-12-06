@@ -14,8 +14,12 @@ export const MAX_CODES_PER_HOUR = 5;
 export const MAX_ATTEMPTS = 5;
 export function authService(config, { sms = { available: false, send: async () => ({ delivered: false }) }, verify = null } = {}) {
   // Without a code provider, codes are only shown on screen outside production (for local testing).
-  const showCodes = !verify && !sms.available && config.NODE_ENV !== 'production';
-  const channels = () => verify || showCodes ? ['sms', 'whatsapp'] : sms.available ? ['sms'] : [];
+  const noProvider = !verify && !sms.available;
+  const showCodes = noProvider && config.NODE_ENV !== 'production';
+  // Demo numbers: on-screen codes for a few listed numbers only, for demonstrations.
+  const demoNumbers = new Set(String(config.PHONE_DEMO_NUMBERS || '').split(',').map(v => v.replace(/[\s()-]/g, '')).filter(v => /^\+[1-9]\d{7,14}$/.test(v)));
+  const demoMode = noProvider && !showCodes && demoNumbers.size > 0;
+  const channels = () => verify || showCodes || demoMode ? ['sms', 'whatsapp'] : sms.available ? ['sms'] : [];
   const codeHash = (phoneNumber, code) => createHmac('sha256', config.JWT_ACCESS_SECRET).update('phone-code:' + phoneNumber + ':' + code).digest('hex');
   // Marks a code that Twilio created and checks (SkillLink never sees it).
   const EXTERNAL = 'external';
@@ -49,10 +53,11 @@ export function authService(config, { sms = { available: false, send: async () =
       return createSession(user);
     },
     phoneStatus() {
-      return { available: channels().length > 0, channels: channels(), codeLength: 6, expiresIn: CODE_TTL_SECONDS };
+      return { available: channels().length > 0, channels: channels(), demo: demoMode, codeLength: 6, expiresIn: CODE_TTL_SECONDS };
     },
     async startPhoneSignIn({ phoneNumber, channel = 'sms' }) {
       if (!channels().length) throw new ApiError(503, 'PHONE_SIGNIN_UNAVAILABLE', 'Phone sign-in is not available right now. Please use your email.');
+      if (demoMode && !demoNumbers.has(phoneNumber)) throw new ApiError(403, 'NOT_A_DEMO_NUMBER', 'Phone sign-in is in demo mode and only works for the demo numbers. Please sign in with your email.');
       const now = Date.now();
       const recent = await PhoneCode.find({ phoneNumber, createdAt: mongoose.trusted({ $gt: new Date(now - 3600_000) }) }).sort({ createdAt: -1 }).select('createdAt').lean();
       const wait = recent[0] ? Math.ceil((recent[0].createdAt.getTime() + RESEND_AFTER_SECONDS * 1000 - now) / 1000) : 0;
@@ -75,12 +80,13 @@ export function authService(config, { sms = { available: false, send: async () =
       // A new code replaces any earlier one.
       await PhoneCode.updateMany({ phoneNumber, consumedAt: null }, { $set: { consumedAt: new Date(now) } });
       const record = await PhoneCode.create({ phoneNumber, codeHash: codeHash(phoneNumber, code), expiresAt: new Date(now + CODE_TTL_SECONDS * 1000) });
-      if (!showCodes) {
+      const onScreen = showCodes || demoMode;
+      if (!onScreen) {
         try {
           await sms.send({ to: phoneNumber, message: 'Your SkillLink code is ' + code + '. It expires in 5 minutes. Never share it with anyone.' });
         } catch (error) { throw await notSent(record, error); }
       }
-      return { sent: true, channel: showCodes ? channel : 'sms', expiresIn: CODE_TTL_SECONDS, resendAfter: RESEND_AFTER_SECONDS, ...(showCodes ? { devCode: code } : {}) };
+      return { sent: true, channel: onScreen ? channel : 'sms', expiresIn: CODE_TTL_SECONDS, resendAfter: RESEND_AFTER_SECONDS, ...(onScreen ? { devCode: code, demo: demoMode } : {}) };
     },
     async verifyPhoneSignIn({ phoneNumber, code, firstName, lastName, role }) {
       const expired = () => new ApiError(400, 'CODE_EXPIRED', 'This code has expired. Ask for a new one.');

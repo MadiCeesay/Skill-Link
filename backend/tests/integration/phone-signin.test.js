@@ -8,7 +8,7 @@ import { User } from '../../src/modules/users/user.model.js';
 import { Session } from '../../src/modules/auth/session.model.js';
 import { PhoneCode } from '../../src/modules/auth/phone-code.model.js';
 
-let mongo, config, app, sms;
+let mongo, raw, config, app, sms;
 const phone = '+2207654321';
 const lastCode = () => sms.send.mock.calls.at(-1)[0].message.match(/\d{6}/)[0];
 const start = (phoneNumber = phone) => request(app).post('/api/auth/phone/start').send({ phoneNumber });
@@ -17,7 +17,8 @@ const wrong = code => code === '000000' ? '111111' : '000000';
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
-  config = loadConfig({ NODE_ENV: 'test', MONGODB_URI: mongo.getUri(), JWT_ACCESS_SECRET: 'test-access-secret-only-not-for-production-123', JWT_REFRESH_SECRET: 'test-refresh-secret-only-not-for-production-456', FRONTEND_ORIGIN: 'http://localhost:5173' });
+  raw = { NODE_ENV: 'test', MONGODB_URI: mongo.getUri(), JWT_ACCESS_SECRET: 'test-access-secret-only-not-for-production-123', JWT_REFRESH_SECRET: 'test-refresh-secret-only-not-for-production-456', FRONTEND_ORIGIN: 'http://localhost:5173' };
+  config = loadConfig(raw);
   await connectDatabase(config.MONGODB_URI);
   await ensureIndexes();
 });
@@ -157,6 +158,25 @@ describe('phone sign-in', () => {
     await request(twilio).post('/api/auth/phone/start').send({ phoneNumber: phone, channel: 'sms' });
     const res = await request(twilio).post('/api/auth/phone/verify').send({ phoneNumber: phone, code: '123456' });
     expect(res.body.error.code).toBe('CODE_EXPIRED');
+  });
+
+  it('in production without a provider, shows codes only for listed demo numbers', async () => {
+    const prod = loadConfig({ ...raw, NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://skilllink.example', PHONE_DEMO_NUMBERS: '+220 765 4321, +2207000099' });
+    const live = createApp(prod, { authLimit: 10000, globalLimit: 10000, smsProvider: { available: false, send: vi.fn() } });
+    expect((await request(live).get('/api/auth/phone/status')).body.data).toMatchObject({ available: true, demo: true, channels: ['sms', 'whatsapp'] });
+    const ok = await request(live).post('/api/auth/phone/start').send({ phoneNumber: phone, channel: 'whatsapp' });
+    expect(ok.body.data).toMatchObject({ demo: true, devCode: expect.stringMatching(/^\d{6}$/) });
+    const signedIn = await request(live).post('/api/auth/phone/verify').send({ phoneNumber: phone, code: ok.body.data.devCode, firstName: 'Demo', lastName: 'Customer' });
+    expect(signedIn.status).toBe(200);
+    const other = await request(live).post('/api/auth/phone/start').send({ phoneNumber: '+2207111111' });
+    expect(other.status).toBe(403);
+    expect(other.body.error.code).toBe('NOT_A_DEMO_NUMBER');
+  });
+
+  it('hides phone sign-in in production with no provider and no demo numbers', async () => {
+    const prod = loadConfig({ ...raw, NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://skilllink.example' });
+    const live = createApp(prod, { authLimit: 10000, globalLimit: 10000, smsProvider: { available: false, send: vi.fn() } });
+    expect((await request(live).get('/api/auth/phone/status')).body.data.available).toBe(false);
   });
 
   it('keeps no record when the SMS fails', async () => {

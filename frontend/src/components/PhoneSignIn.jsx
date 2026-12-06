@@ -13,6 +13,7 @@ export function PhoneSignIn({ role = 'CUSTOMER', channels = ['sms'], onSignedIn 
     [digits, setDigits] = useState(''),
     [code, setCode] = useState(''),
     [devCode, setDevCode] = useState(null),
+    [demo, setDemo] = useState(false),
     [resendIn, setResendIn] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
@@ -45,6 +46,7 @@ export function PhoneSignIn({ role = 'CUSTOMER', channels = ['sms'], onSignedIn 
       const data = await api('/auth/phone/start', { method: 'POST', body: { phoneNumber, channel } });
       setSentBy(data.channel || channel);
       setDevCode(data.devCode || null);
+      setDemo(!!data.demo);
       setResendIn(data.resendAfter || 60);
       setCode('');
       setStep('code');
@@ -152,7 +154,7 @@ export function PhoneSignIn({ role = 'CUSTOMER', channels = ['sms'], onSignedIn 
         </p>
         {devCode && (
           <p className="notice" role="status">
-            Test mode, no SMS sent. Your code is <strong>{devCode}</strong>.
+            {demo ? 'Demo number' : 'Test mode'}, no message sent. Your code is <strong>{devCode}</strong>.
           </p>
         )}
         <div className="field">

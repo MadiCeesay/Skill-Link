@@ -32,6 +32,9 @@ export function loadConfig(input = process.env) {
     TWILIO_ACCOUNT_SID: optionalCredential,
     TWILIO_AUTH_TOKEN: optionalCredential,
     TWILIO_VERIFY_SERVICE_SID: optionalCredential,
+    // Demo numbers (comma-separated, +220...) that get their code on screen when no SMS
+    // provider is set, even in production. Every other number is refused.
+    PHONE_DEMO_NUMBERS: z.preprocess(v => v === '' ? undefined : v, z.string().max(2000).optional()),
     // Payments: 'mock' records a chosen result (demos, tests); 'modempay' uses Modem Pay checkout.
     PAYMENT_PROVIDER: z.enum(['mock', 'modempay']).default('mock'),
     MODEMPAY_SECRET_KEY: optionalCredential,
